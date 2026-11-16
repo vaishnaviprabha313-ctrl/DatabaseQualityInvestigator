@@ -1,6 +1,8 @@
 
 
+
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text, URL
@@ -8,28 +10,66 @@ from sqlalchemy import create_engine, text, URL
 # Load environment variables
 load_dotenv()
 
-# Read database credentials
-required_variables = ["DB_USER", "DB_HOST", "DB_NAME"]
+# Select database mode
+DB_MODE = os.getenv("DB_MODE", "local").lower()
 
-for variable in required_variables:
-    if not os.getenv(variable):
-        raise ValueError(f"Missing {variable} in .env file")
+if DB_MODE == "cloud":
+    required_variables = [
+        "TIDB_USER",
+        "TIDB_HOST",
+        "TIDB_PASSWORD",
+        "TIDB_SSL_CA"
+    ]
 
-db_url = URL.create(
-    drivername="mysql+pymysql",
-    username=os.getenv("DB_USER"),
-    password=os.getenv("DB_PASSWORD", ""),
-    host=os.getenv("DB_HOST"),
-    port=int(os.getenv("DB_PORT", "3306")),
-    database=os.getenv("DB_NAME")
-)
+    for variable in required_variables:
+        if not os.getenv(variable):
+            raise ValueError(f"Missing {variable} in .env file")
 
-# Create MySQL engine
-engine = create_engine(
-    db_url,
-    pool_pre_ping=True,
-    echo=False
-)
+    ca_path = Path(__file__).parent / os.getenv("TIDB_SSL_CA")
+
+    if not ca_path.is_file():
+        raise FileNotFoundError(f"TiDB CA certificate not found: {ca_path}")
+
+    db_url = URL.create(
+        drivername="mysql+pymysql",
+        username=os.getenv("TIDB_USER"),
+        password=os.getenv("TIDB_PASSWORD"),
+        host=os.getenv("TIDB_HOST"),
+        port=int(os.getenv("TIDB_PORT", "4000")),
+        database="database_quality_investigator"
+    )
+
+    engine = create_engine(
+        db_url,
+        connect_args={"ssl": {"ca": str(ca_path)}},
+        pool_pre_ping=True,
+        echo=False
+    )
+
+elif DB_MODE == "local":
+    required_variables = ["DB_USER", "DB_HOST", "DB_NAME"]
+
+    for variable in required_variables:
+        if not os.getenv(variable):
+            raise ValueError(f"Missing {variable} in .env file")
+
+    db_url = URL.create(
+        drivername="mysql+pymysql",
+        username=os.getenv("DB_USER"),
+        password=os.getenv("DB_PASSWORD", ""),
+        host=os.getenv("DB_HOST"),
+        port=int(os.getenv("DB_PORT", "3306")),
+        database=os.getenv("DB_NAME")
+    )
+
+    engine = create_engine(
+        db_url,
+        pool_pre_ping=True,
+        echo=False
+    )
+
+else:
+    raise ValueError("DB_MODE must be either 'local' or 'cloud'")
 
 
 # Test database connection
@@ -119,3 +159,4 @@ def get_database_engine():
 
 if __name__ == "__main__":
     test_connection()
+
