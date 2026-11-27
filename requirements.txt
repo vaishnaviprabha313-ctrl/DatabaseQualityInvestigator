@@ -1,0 +1,9 @@
+
+streamlit
+pandas
+SQLAlchemy
+PyMySQL
+scikit-learn
+streamlit-autorefresh
+python-dotenv
+openai
