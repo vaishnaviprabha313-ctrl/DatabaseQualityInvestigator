@@ -257,6 +257,7 @@ page = st.sidebar.radio(
         "Recommendations",
         "Live Monitor",
         "Reports",
+        "Gemini AI Investigator",
         "OpenAI AI Investigator"
     ]
 )
@@ -272,6 +273,7 @@ st.sidebar.markdown("""
 - TiDB Cloud
 - Pandas
 - Scikit-learn
+- Gemini API
 - OpenAI API
 """)
 
@@ -697,7 +699,18 @@ elif page == "Reports":
 
 
 # ==========================================================
-# 16. OPENAI AI INVESTIGATOR
+# 16. GEMINI AI INVESTIGATOR
+# ==========================================================
+
+elif page == "Gemini AI Investigator":
+
+    from gemini_investigator import show_gemini_investigator
+
+    show_gemini_investigator()
+
+
+# ==========================================================
+# 17. OPENAI AI INVESTIGATOR
 # ==========================================================
 
 elif page == "OpenAI AI Investigator":
@@ -708,7 +721,7 @@ elif page == "OpenAI AI Investigator":
 
 
 # ==========================================================
-# 17. APPLICATION FOOTER
+# 18. APPLICATION FOOTER
 # ==========================================================
 
 st.divider()
@@ -719,7 +732,7 @@ Database Quality Investigator
 <br>
 Python | Streamlit | MySQL | TiDB Cloud
 <br>
-OpenAI API (integration prepared)
+Gemini API & OpenAI API
 <br>
 Database Intelligence Platform
 </p>

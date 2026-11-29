@@ -1,0 +1,8 @@
+student_id,student_name,email,age,department
+1,Rahul,rahul@gmail.com,21.0,CSE
+2,Priya,priya@gmail.com,22.0,ISE
+3,Arun,,20.0,ECE
+4,Sneha,sneha@gmail.com,,CSE
+4,Sneha,sneha@gmail.com,,CSE
+5,Kiran,invalid-email,150.0,MECH
+6,,test@gmail.com,19.0,CSE

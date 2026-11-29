@@ -7,3 +7,4 @@ scikit-learn
 streamlit-autorefresh
 python-dotenv
 openai
+google-genai>=3.5.0
