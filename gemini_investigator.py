@@ -45,16 +45,24 @@ METRIC_ROWS = [
 ]
 
 
+def _clean_secret_value(value):
+    """Strip whitespace and accidental surrounding quotes, ignoring placeholders."""
+    if not value:
+        return None
+    cleaned = str(value).strip().strip('"').strip("'").strip()
+    if not cleaned or cleaned.startswith("your_") or cleaned == "YOUR_API_KEY":
+        return None
+    return cleaned
+
+
 def _get_secret(key):
     """Safely read a setting from environment variables or Streamlit secrets."""
-    value = os.getenv(key)
-    if value and str(value).strip():
-        return str(value).strip()
+    value = _clean_secret_value(os.getenv(key))
+    if value:
+        return value
     try:
         if key in st.secrets:
-            secret_val = st.secrets[key]
-            if secret_val and str(secret_val).strip():
-                return str(secret_val).strip()
+            return _clean_secret_value(st.secrets[key])
     except Exception:
         pass
     return None
@@ -77,7 +85,7 @@ def generate_gemini_analysis(
 ):
     """Generate AI quality analysis or follow-up response via Gemini Interactions API."""
     configured_key, configured_model = get_gemini_config()
-    resolved_key = (api_key or "").strip() or configured_key
+    resolved_key = _clean_secret_value(api_key) or configured_key
     selected_model = model or configured_model
 
     if not resolved_key:
@@ -191,7 +199,7 @@ def show_gemini_investigator():
             placeholder="Paste your Gemini API key here...",
             key="gemini_session_api_key",
         )
-        api_key = session_key.strip() or None
+        api_key = _clean_secret_value(session_key)
 
     if st.button(
         "Analyze Quality with Gemini",
@@ -208,7 +216,12 @@ def show_gemini_investigator():
         if error:
             st.error("Gemini analysis could not be completed.")
             st.code(error)
-            if "503" in error or "service_unavailable" in error:
+            if "API_KEY_INVALID" in error:
+                st.caption(
+                    "Tip: Verify GEMINI_API_KEY in Streamlit Cloud (Manage app -> ⋮ -> Settings -> Secrets) "
+                    "is your valid key without extra spaces or placeholder text."
+                )
+            elif "503" in error or "service_unavailable" in error:
                 st.caption(
                     "Tip: This model is temporarily experiencing high demand. "
                     "Try selecting `gemini-3.5-flash-lite` or `gemini-4-argon` above."
