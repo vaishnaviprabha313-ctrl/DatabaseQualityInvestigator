@@ -45,28 +45,45 @@ METRIC_ROWS = [
 ]
 
 
+def _get_secret(key):
+    """Safely read a setting from environment variables or Streamlit secrets."""
+    value = os.getenv(key)
+    if value and str(value).strip():
+        return str(value).strip()
+    try:
+        if key in st.secrets:
+            secret_val = st.secrets[key]
+            if secret_val and str(secret_val).strip():
+                return str(secret_val).strip()
+    except Exception:
+        pass
+    return None
+
+
 def get_gemini_config():
     """Return the configured Gemini API key and default model name."""
     load_dotenv()
-    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-    model = os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL
+    api_key = _get_secret("GEMINI_API_KEY") or _get_secret("GOOGLE_API_KEY")
+    model = _get_secret("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL
     return api_key, model
 
 
 def generate_gemini_analysis(
     metrics,
     model=None,
+    api_key=None,
     follow_up_question=None,
     previous_interaction_id=None,
 ):
     """Generate AI quality analysis or follow-up response via Gemini Interactions API."""
-    api_key, configured_model = get_gemini_config()
+    configured_key, configured_model = get_gemini_config()
+    resolved_key = (api_key or "").strip() or configured_key
     selected_model = model or configured_model
 
-    if not api_key:
+    if not resolved_key:
         return None, None, (
             "Gemini API key is not configured. "
-            "Add GEMINI_API_KEY to your .env file to enable Gemini analysis."
+            "Add GEMINI_API_KEY to .env, Streamlit Cloud Secrets, or enter it below."
         )
 
     prompt = (
@@ -87,7 +104,7 @@ def generate_gemini_analysis(
         request_kwargs["previous_interaction_id"] = previous_interaction_id
 
     try:
-        with genai.Client(api_key=api_key) as client:
+        with genai.Client(api_key=resolved_key) as client:
             interaction = client.interactions.create(**request_kwargs)
         return interaction.output_text, interaction.id, None
     except Exception as error:
@@ -164,10 +181,17 @@ def show_gemini_investigator():
 
     if not api_key:
         st.info(
-            "Gemini integration is not configured yet. "
-            "Database quality monitoring is working normally. "
-            "Add GEMINI_API_KEY to your .env file to enable Gemini AI analysis."
+            "Gemini API key is not configured in .env or Streamlit Secrets yet. "
+            "You can add GEMINI_API_KEY in Streamlit Cloud (Manage app -> ⋮ -> Settings -> Secrets) "
+            "or paste a key below for this session."
         )
+        session_key = st.text_input(
+            "Gemini API Key (session only)",
+            type="password",
+            placeholder="Paste your Gemini API key here...",
+            key="gemini_session_api_key",
+        )
+        api_key = session_key.strip() or None
 
     if st.button(
         "Analyze Quality with Gemini",
@@ -178,11 +202,17 @@ def show_gemini_investigator():
             report, interaction_id, error = generate_gemini_analysis(
                 metrics,
                 model=selected_model,
+                api_key=api_key,
             )
 
         if error:
             st.error("Gemini analysis could not be completed.")
             st.code(error)
+            if "503" in error or "service_unavailable" in error:
+                st.caption(
+                    "Tip: This model is temporarily experiencing high demand. "
+                    "Try selecting `gemini-3.5-flash-lite` or `gemini-4-argon` above."
+                )
         elif report:
             st.session_state["gemini_report"] = report
             st.session_state["gemini_interaction_id"] = interaction_id
@@ -214,6 +244,7 @@ def show_gemini_investigator():
                 answer, new_id, error = generate_gemini_analysis(
                     metrics,
                     model=selected_model,
+                    api_key=api_key,
                     follow_up_question=follow_up,
                     previous_interaction_id=st.session_state.get("gemini_interaction_id"),
                 )
